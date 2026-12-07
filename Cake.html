@@ -1,0 +1,699 @@
+<title>Candlelit Cake</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
+<style>
+/* Layout: full-bleed candlelit 3D stage. Title and slice count float at the top, controls float at the bottom. */
+:root {
+  --bg: #150b19;
+  --bg-glow: #3a1a33;
+  --fg: #f7eadd;
+  --muted: #c3adc0;
+  --amber: #f2b36b;
+  --rose: #e9a3b6;
+  --panel: rgba(28, 15, 34, 0.74);
+  --line: rgba(247, 234, 221, 0.18);
+  --display: 'Young Serif', Georgia, 'Times New Roman', serif;
+  --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: radial-gradient(120% 90% at 50% 38%, var(--bg-glow) 0%, var(--bg) 64%), var(--bg);
+  color: var(--fg);
+  font-family: var(--body);
+  overflow: hidden;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.ui {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.brand { min-width: 0; max-width: 34rem; }
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(1.7rem, 4.6vw, 2.6rem);
+  line-height: 1.05;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
+}
+#note {
+  margin: 0.5rem 0 0;
+  max-width: 38ch;
+  min-height: 2.9em;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.count {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.count strong { color: var(--amber); font-size: 1.15rem; font-weight: 600; }
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+button {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0.65rem 1.15rem;
+  font: inherit;
+  font-weight: 500;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background-color 0.15s, border-color 0.15s;
+}
+button:hover:not(:disabled) { border-color: rgba(247, 234, 221, 0.45); background: rgba(52, 28, 58, 0.85); }
+button.primary { background: var(--amber); color: #2a1420; border-color: transparent; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #f7c488; border-color: transparent; }
+button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+button:disabled { opacity: 0.42; cursor: not-allowed; }
+.fade {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+.fade.on { opacity: 1; pointer-events: auto; }
+@media (max-width: 520px) {
+  .bar button { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, .fade { transition: none; }
+}
+</style>
+
+<canvas id="stage" aria-label="Interactive 3D two-tier cake with candles. Drag to rotate, click a slice to cut it."></canvas>
+<div class="ui">
+  <header class="top">
+    <div class="brand">
+      <h1>Candlelit Cake</h1>
+      <p id="note" aria-live="polite">Drag to turn the cake. Blow out the candles to begin.</p>
+    </div>
+  </header>
+  <div class="bar" role="group" aria-label="Cake controls">
+    <button id="btnBlow" type="button" class="primary">Blow out candles</button>
+    <button id="btnCut" type="button" class="primary" hidden>Cut the cake</button>
+  </div>
+</div>
+<div class="fade" id="fade" aria-hidden="true"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var noteEl = $('note'), btnBlow = $('btnBlow'), btnCut = $('btnCut'), fadeEl = $('fade'), canvas = $('stage');
+  function say(t) { noteEl.textContent = t; }
+
+  /* Background music: put mu.mp3 in the same folder as this page. It starts at the first blown candle. */
+  var music = null, wished = false;
+  function startMusic() {
+    try {
+      if (!music) { music = new Audio('mu.mp3'); music.loop = true; music.volume = 0.8; }
+      var p = music.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
+  if (!window.THREE) { say('The 3D library did not load. Check your connection and reload the page.'); return; }
+  var THREE = window.THREE;
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  } catch (err) {
+    say('This browser could not start WebGL, so the cake cannot be drawn.');
+    return;
+  }
+  var reduce = false;
+  try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  var PI = Math.PI, TAU = Math.PI * 2;
+  var BOARD_TOP = 0.55, CORE_R = 1.2, RING_R = 1.9, TOP_R = 1.05, H1 = 1.0, H2 = 0.9;
+  var Y1 = BOARD_TOP, Y2 = BOARD_TOP + H1;
+  var N1 = 12, N2 = 8, EPS = 0.004;
+  var PLATE_Y = 0.06, SERVE_SCALE = 0.55, TARGET_Y = 1.35;
+
+  /* ---------- helpers ---------- */
+  function radialTex(stops, size) {
+    var cv = document.createElement('canvas'); cv.width = cv.height = size;
+    var g = cv.getContext('2d');
+    var gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(function (s) { gr.addColorStop(s[0], s[1]); });
+    g.fillStyle = gr; g.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(cv);
+  }
+  function stripeTex(c1, c2) {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    var g = cv.getContext('2d');
+    g.fillStyle = c2; g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = c1; g.lineWidth = 14;
+    for (var k = -64; k < 128; k += 32) { g.beginPath(); g.moveTo(0, k); g.lineTo(64, k + 64); g.stroke(); }
+    var t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 2);
+    return t;
+  }
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var easeInOut = function (p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; };
+
+  /* ---------- tweens ---------- */
+  var tweens = [];
+  function tween(ms, fn, ease) {
+    return new Promise(function (res) {
+      tweens.push({ t0: performance.now(), ms: ms, fn: fn, ease: ease || easeInOut, res: res });
+    });
+  }
+  function sleep(ms) { return tween(ms, function () {}); }
+  function stepTweens(now) {
+    for (var i = tweens.length - 1; i >= 0; i--) {
+      var tw = tweens[i];
+      var p = clamp((now - tw.t0) / tw.ms, 0, 1);
+      tw.fn(tw.ease(p));
+      if (p >= 1) { tweens.splice(i, 1); tw.res(); }
+    }
+  }
+
+  /* ---------- scene, lights ---------- */
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(40, 1, 0.1, 80);
+  scene.add(new THREE.HemisphereLight(0xffe3cf, 0x2b1634, 0.62));
+  var key = new THREE.DirectionalLight(0xfff1e4, 0.75);
+  key.position.set(4.5, 9, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -6; key.shadow.camera.right = 6; key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
+  key.shadow.camera.near = 1; key.shadow.camera.far = 25;
+  key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
+  scene.add(key);
+  var glowLight = new THREE.PointLight(0xffa24a, 1.2, 9, 1.6);
+  glowLight.position.set(0, 3.3, 0);
+  scene.add(glowLight);
+
+  /* ---------- table and stand ---------- */
+  var clothTex = radialTex([[0, '#86314f'], [0.7, '#52203a'], [1, '#34101f']], 256);
+  var table = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.3, 96), new THREE.MeshStandardMaterial({ map: clothTex, roughness: 0.95 }));
+  table.position.y = -0.15; table.receiveShadow = true; scene.add(table);
+
+  var chinaMat = new THREE.MeshStandardMaterial({ color: 0xece0cc, roughness: 0.4 });
+  var foot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 0.45, 40), chinaMat);
+  foot.position.y = 0.225; foot.castShadow = foot.receiveShadow = true; scene.add(foot);
+  var board = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 0.1, 64), chinaMat);
+  board.position.y = 0.5; board.castShadow = board.receiveShadow = true; scene.add(board);
+
+  /* ---------- materials ---------- */
+  function mk(c, r) { return new THREE.MeshStandardMaterial({ color: c, roughness: r }); }
+  var PAL = {
+    b: { sponge: mk(0x6a3f2a, 0.95), cream: mk(0xf3dfc6, 0.6), frost: mk(0xf8ecdf, 0.55) },
+    t: { sponge: mk(0xf4dca6, 0.95), cream: mk(0xc2405f, 0.55), frost: mk(0xe9a3b6, 0.55) }
+  };
+  var beadMat = new THREE.MeshPhongMaterial({ color: 0xd9a441, specular: 0xfff0b0, shininess: 80 });
+  var beadGeo = new THREE.SphereGeometry(0.048, 10, 8);
+  var berryMat = mk(0xd3263f, 0.4), leafMat = mk(0x4aa36a, 0.7), darkMat = mk(0x2a1a14, 0.8);
+  var candleTex = ['#f4a3b4', '#8fd4cb', '#f6d36a', '#a8b6f0'].map(function (c) { return stripeTex(c, '#fff6ee'); });
+  var glowTex = radialTex([[0, 'rgba(255,190,100,1)'], [0.35, 'rgba(255,150,60,0.45)'], [1, 'rgba(255,120,40,0)']], 64);
+  var smokeTex = radialTex([[0, 'rgba(210,205,215,0.9)'], [1, 'rgba(210,205,215,0)']], 64);
+
+  /* ---------- cake geometry ---------- */
+  function sector(ri, ro, a0, a1, h, y, mat) {
+    var s = new THREE.Shape();
+    if (ri < 0.0001) {
+      s.moveTo(0, 0);
+      s.lineTo(ro * Math.cos(a0), ro * Math.sin(a0));
+      s.absarc(0, 0, ro, a0, a1, false);
+    } else {
+      s.moveTo(ri * Math.cos(a0), ri * Math.sin(a0));
+      s.lineTo(ro * Math.cos(a0), ro * Math.sin(a0));
+      s.absarc(0, 0, ro, a0, a1, false);
+      s.lineTo(ri * Math.cos(a1), ri * Math.sin(a1));
+      s.absarc(0, 0, ri, a1, a0, true);
+    }
+    var g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 10 });
+    g.rotateX(-PI / 2);
+    g.translate(0, y, 0);
+    var m = new THREE.Mesh(g, mat);
+    m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+
+  var slices = [], candles = [], pickables = [];
+  var cakeGroup, platesGroup, served = 0, busy = false;
+
+  function buildSlice(o) {
+    var ri = o.ri, ro = o.ro, H = o.H, y0 = o.y0;
+    var a0 = o.a0 + EPS, a1 = o.a1 - EPS, am = (o.a0 + o.a1) / 2;
+    var rm = ri > 0 ? (ri + ro) / 2 : ro * 0.6;
+    var M = { sponge: o.pal.sponge.clone(), cream: o.pal.cream.clone(), frost: o.pal.frost.clone() };
+    var pivot = new THREE.Group();
+    pivot.position.set(rm * Math.cos(am), y0, -rm * Math.sin(am));
+    var content = new THREE.Group();
+    content.position.set(-pivot.position.x, 0, -pivot.position.z);
+    pivot.add(content);
+    var sl = { tier: o.tier, ri: ri, ro: ro, H: H, y0: y0, a0: a0, a1: a1, am: am, pivot: pivot, content: content, mats: [M.sponge, M.cream, M.frost], meshes: [], candles: [], state: 'ready' };
+    function add(m) { m.userData.slice = sl; sl.meshes.push(m); content.add(m); return m; }
+
+    var c = 0.05, t = 0.09, q = 0.07, s = (H - t - 2 * q) / 3, rin = ro - c, y = 0;
+    for (var i = 0; i < 3; i++) {
+      add(sector(ri, rin, a0, a1, s, y, M.sponge)); y += s;
+      if (i < 2) { add(sector(ri, rin, a0, a1, q, y, M.cream)); y += q; }
+    }
+    add(sector(rin, ro, a0, a1, H - t, 0, M.frost));
+    add(sector(ri, ro, a0, a1, t, H - t, M.frost));
+
+    var k = Math.max(2, Math.floor(ro * (a1 - a0) / 0.17));
+    for (var j = 0; j < k; j++) {
+      var a = a0 + (j + 0.5) / k * (a1 - a0);
+      var tb = new THREE.Mesh(beadGeo, beadMat);
+      tb.position.set((ro - 0.07) * Math.cos(a), H + 0.03, -(ro - 0.07) * Math.sin(a));
+      add(tb);
+      var bb = new THREE.Mesh(beadGeo, beadMat);
+      bb.position.set(ro * Math.cos(a), 0.05, -ro * Math.sin(a));
+      add(bb);
+    }
+    return sl;
+  }
+
+  function makeCandle(sl, r, idx) {
+    var g = new THREE.Group();
+    g.position.set(r * Math.cos(sl.am), sl.H, -r * Math.sin(sl.am));
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.5, 14), new THREE.MeshStandardMaterial({ map: candleTex[idx % 4], roughness: 0.6 }));
+    body.position.y = 0.25; body.castShadow = true; g.add(body);
+    var wick = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.06, 6), darkMat);
+    wick.position.y = 0.53; g.add(wick);
+
+    var flame = new THREE.Group(); flame.position.y = 0.6;
+    var outer = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+    outer.scale.set(1, 1.9, 1);
+    var inner = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+    inner.scale.set(1, 1.8, 1); inner.position.y = -0.012;
+    flame.add(outer); flame.add(inner); g.add(flame);
+
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa04a, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.y = 0.62; glow.scale.set(0.6, 0.6, 1); g.add(glow);
+
+    var hit = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.8, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hit.position.y = 0.4; g.add(hit);
+
+    var cd = { g: g, flame: flame, glow: glow, hit: hit, lit: true, flameScale: 1, phase: Math.random() * TAU, present: true, sl: sl };
+    hit.userData.candle = cd;
+    sl.content.add(g); sl.candles.push(cd); candles.push(cd);
+  }
+
+  function addTopDecor(sl) {
+    var r = 0.86;
+    var berry = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), berryMat);
+    berry.scale.y = 1.1; berry.castShadow = true;
+    berry.position.set(r * Math.cos(sl.am), sl.H + 0.07, -r * Math.sin(sl.am));
+    berry.userData.slice = sl; sl.meshes.push(berry); sl.content.add(berry);
+    var leaf = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.07, 6), leafMat);
+    leaf.position.set(berry.position.x, sl.H + 0.16, berry.position.z);
+    leaf.userData.slice = sl; sl.meshes.push(leaf); sl.content.add(leaf);
+  }
+  function addRingDecor(sl) {
+    var r = (sl.ri + sl.ro) / 2 + 0.05;
+    var x = r * Math.cos(sl.am), z = -r * Math.sin(sl.am);
+    var dollop = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 16), sl.mats[2]);
+    dollop.position.set(x, sl.H + 0.11, z); dollop.castShadow = true;
+    var top = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), berryMat);
+    top.position.set(x, sl.H + 0.24, z);
+    [dollop, top].forEach(function (m) { m.userData.slice = sl; sl.meshes.push(m); sl.content.add(m); });
+  }
+
+  function buildCake() {
+    cakeGroup = new THREE.Group(); scene.add(cakeGroup);
+    platesGroup = new THREE.Group(); scene.add(platesGroup);
+    slices.length = 0; candles.length = 0; served = 0; busy = false;
+
+    var core = new THREE.Mesh(new THREE.CylinderGeometry(CORE_R, CORE_R, H1, 64), PAL.b.frost);
+    core.position.y = Y1 + H1 / 2; core.castShadow = core.receiveShadow = true;
+    cakeGroup.add(core);
+
+    var d1 = TAU / N1, d2 = TAU / N2, base = -PI / 2;
+    var i, sl;
+    for (i = 0; i < N1; i++) {
+      sl = buildSlice({ tier: 'ring', ri: CORE_R, ro: RING_R, a0: base - d1 / 2 + i * d1, a1: base - d1 / 2 + (i + 1) * d1, H: H1, y0: Y1, pal: PAL.b });
+      addRingDecor(sl);
+      cakeGroup.add(sl.pivot); slices.push(sl);
+    }
+    for (i = 0; i < N2; i++) {
+      sl = buildSlice({ tier: 'top', ri: 0, ro: TOP_R, a0: base - d2 / 2 + i * d2, a1: base - d2 / 2 + (i + 1) * d2, H: H2, y0: Y2, pal: PAL.t });
+      addTopDecor(sl);
+      makeCandle(sl, 0.58, i);
+      cakeGroup.add(sl.pivot); slices.push(sl);
+    }
+    refreshPickables(); syncUI();
+  }
+
+  function refreshPickables() {
+    pickables.length = 0;
+    slices.forEach(function (sl) { if (sl.state === 'ready') sl.meshes.forEach(function (m) { pickables.push(m); }); });
+    candles.forEach(function (c) { if (c.present && c.sl.state === 'ready') pickables.push(c.hit); });
+  }
+
+  /* ---------- plates, knife ---------- */
+  function makePlate() {
+    var g = new THREE.Group();
+    var base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.4, 0.05, 40), new THREE.MeshPhongMaterial({ color: 0xf6efe4, shininess: 40 }));
+    base.position.y = 0.025; base.castShadow = base.receiveShadow = true; g.add(base);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.014, 8, 48), beadMat);
+    rim.rotation.x = PI / 2; rim.position.y = 0.05; g.add(rim);
+    return g;
+  }
+  function platePos(k) {
+    var m = Math.ceil(k / 2), th = (k % 2 === 1 ? 1 : -1) * m * 0.34, R = 3.3;
+    return { x: R * Math.sin(th), z: R * Math.cos(th) };
+  }
+
+  var knife = new THREE.Group();
+  var steel = new THREE.MeshPhongMaterial({ color: 0xe8eef5, specular: 0xffffff, shininess: 90 });
+  var bladeGeo = new THREE.BoxGeometry(1.2, 1, 0.014); bladeGeo.translate(0, 0.5, 0);
+  var blade = new THREE.Mesh(bladeGeo, steel); blade.castShadow = true; knife.add(blade);
+  var handle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.06), new THREE.MeshPhongMaterial({ color: 0x3b2417, shininess: 30 }));
+  handle.position.x = 0.825; handle.castShadow = true; knife.add(handle);
+  knife.visible = false; scene.add(knife);
+
+  /* ---------- smoke and confetti ---------- */
+  var puffs = [], bursts = [];
+  var tmpV = new THREE.Vector3();
+  function spawnSmoke(c) {
+    c.flame.getWorldPosition(tmpV);
+    for (var i = 0; i < 4; i++) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0.4 }));
+      sp.position.set(tmpV.x + (Math.random() - 0.5) * 0.03, tmpV.y + i * 0.04, tmpV.z + (Math.random() - 0.5) * 0.03);
+      sp.scale.set(0.1, 0.1, 1);
+      scene.add(sp);
+      puffs.push({ sp: sp, age: -i * 0.12, life: 2.2, drift: (Math.random() - 0.5) * 0.12 });
+    }
+  }
+  function confetti() {
+    if (reduce) return;
+    var n = 220, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+    var pal = [0xf2b36b, 0xe9a3b6, 0x9ad7d0, 0xf9d56e, 0xa9b8f2, 0xffffff], cc = new THREE.Color();
+    for (var i = 0; i < n; i++) {
+      pos[i * 3] = 0; pos[i * 3 + 1] = 3.3; pos[i * 3 + 2] = 0;
+      var a = Math.random() * TAU, sp = 1 + Math.random() * 2.6;
+      vel[i * 3] = Math.cos(a) * sp; vel[i * 3 + 1] = 3 + Math.random() * 3.5; vel[i * 3 + 2] = Math.sin(a) * sp;
+      cc.setHex(pal[i % pal.length]); col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    var mat = new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, depthWrite: false });
+    var pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+    scene.add(pts);
+    bursts.push({ pts: pts, vel: vel, age: 0, n: n });
+  }
+
+  /* ---------- candle actions ---------- */
+  function anyLit() { return candles.some(function (c) { return c.present && c.lit; }); }
+  function blowCandle(c) {
+    if (!c.lit || !c.present) return;
+    c.lit = false; spawnSmoke(c);
+    var s0 = c.flameScale;
+    tween(240, function (p) { c.flameScale = s0 * (1 - p); });
+  }
+  function afterBlow() {
+    if (wished || anyLit()) return;
+    wished = true;
+    say('Candles out. Make a wish, then cut the cake.');
+    confetti();
+    syncUI();
+  }
+  function blowAll() {
+    startMusic();
+    var list = candles.filter(function (c) { return c.present && c.lit; });
+    list.forEach(function (c, i) { setTimeout(function () { blowCandle(c); }, i * 110); });
+    setTimeout(afterBlow, list.length * 110 + 320);
+    btnBlow.disabled = true;
+  }
+  function removeCandle(c) {
+    if (!c.present) return;
+    if (c.lit) spawnSmoke(c);
+    c.lit = false; c.present = false;
+    var s0 = c.flameScale;
+    tween(260, function (p) { c.flameScale = s0 * (1 - p); c.g.scale.setScalar(Math.max(0.001, 1 - p)); }).then(function () { c.g.visible = false; });
+  }
+
+  /* ---------- cutting ---------- */
+  async function cutSlice(sl) {
+    if (busy || sl.state !== 'ready') return;
+    busy = true; sl.state = 'cutting'; setHover(null); refreshPickables(); syncUI();
+    say('Cutting…');
+    var cx = sl.ri > 0 ? (sl.ri + sl.ro) / 2 : sl.ro * 0.55;
+    var yTop = sl.y0 + sl.H + 0.7, yBot = sl.y0 + 0.02;
+    blade.scale.y = sl.H * 0.97; handle.position.y = sl.H * 0.97 - 0.09;
+    knife.visible = true;
+    var angles = [sl.a0, sl.a1];
+    for (var i = 0; i < 2; i++) {
+      var a = angles[i];
+      knife.rotation.y = a;
+      knife.position.set(cx * Math.cos(a), yTop, -cx * Math.sin(a));
+      await tween(420, function (p) { knife.position.y = yTop + (yBot - yTop) * p; });
+      await sleep(110);
+      if (i === 0) await tween(260, function (p) { knife.position.y = yBot + (yTop - yBot) * p; });
+    }
+    await tween(300, function (p) { knife.position.y = yBot + (yTop - yBot) * p; });
+    knife.visible = false;
+
+    sl.candles.forEach(removeCandle);
+    var plate = makePlate(), slot = platePos(served);
+    plate.position.set(slot.x, 0, slot.z); plate.scale.setScalar(0.001);
+    platesGroup.add(plate);
+    tween(320, function (p) { plate.scale.setScalar(Math.max(0.001, p)); });
+
+    var pv = sl.pivot;
+    await tween(350, function (p) { pv.position.y = sl.y0 + 0.75 * p; });
+    var sx = pv.position.x, sz = pv.position.z, sy = pv.position.y;
+    var delta = Math.atan2(Math.sin(PI / 2 - sl.am), Math.cos(PI / 2 - sl.am));
+    await tween(1100, function (p) {
+      pv.position.set(sx + (slot.x - sx) * p, sy + (PLATE_Y - sy) * p + Math.sin(PI * p) * 0.6, sz + (slot.z - sz) * p);
+      pv.rotation.y = delta * p;
+      pv.scale.setScalar(1 + (SERVE_SCALE - 1) * p);
+    });
+    sl.state = 'served'; served++;
+    say('Enjoy your slice!');
+    refreshPickables(); syncUI();
+    setTimeout(function () {
+      fadeEl.classList.add('on');
+      setTimeout(function () { window.location.href = 'index.html'; }, reduce ? 100 : 950);
+    }, 1500);
+  }
+
+  function bestSlice() {
+    var cx = camera.position.x, cz = camera.position.z, len = Math.hypot(cx, cz) || 1, best = null, bs = -1e9;
+    slices.forEach(function (sl) {
+      if (sl.state !== 'ready') return;
+      var rm = sl.tier === 'ring' ? (sl.ri + sl.ro) / 2 : 0.8;
+      var sc = (Math.cos(sl.am) * cx - Math.sin(sl.am) * cz) / len * rm + (sl.tier === 'ring' ? 0.4 : 0);
+      if (sc > bs) { bs = sc; best = sl; }
+    });
+    return best;
+  }
+
+  function syncUI() {
+    var ready = slices.filter(function (s) { return s.state === 'ready'; }).length;
+    btnBlow.hidden = wished;
+    btnCut.hidden = !wished;
+    btnCut.disabled = busy || ready === 0;
+  }
+
+  btnBlow.addEventListener('click', function () { if (anyLit()) blowAll(); });
+  btnCut.addEventListener('click', function () { var s = bestSlice(); if (s) cutSlice(s); });
+
+  /* ---------- camera and pointer ---------- */
+  var view = { theta: 0.38, phi: 1.2, zoom: 1, tTheta: 0.38, tPhi: 1.2, tZoom: 1 };
+  var auto = true, aspect = 1;
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    aspect = w / h; camera.aspect = aspect; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  var ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pick(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    var hits = ray.intersectObjects(pickables, false);
+    return hits.length ? hits[0].object : null;
+  }
+  var hovered = null;
+  function tint(sl, hex) { sl.mats.forEach(function (m) { m.emissive.setHex(hex); }); }
+  function setHover(sl) {
+    if (hovered === sl) return;
+    if (hovered) tint(hovered, 0x000000);
+    hovered = sl;
+    if (sl) tint(sl, 0x3d1d0c);
+  }
+
+  function handleClick(x, y) {
+    if (busy) return;
+    var o = pick(x, y);
+    if (!o) return;
+    if (o.userData.candle) {
+      var c = o.userData.candle;
+      if (c.lit) { startMusic(); blowCandle(c); setTimeout(afterBlow, 300); }
+    } else if (o.userData.slice) {
+      if (!wished) { say('Blow out the candles first.'); return; }
+      cutSlice(o.userData.slice);
+    }
+  }
+
+  var ptrs = new Map(), down = null, pinchPrev = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    auto = false;
+    if (ptrs.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+    else down = null;
+    if (ptrs.size === 2) { var p = Array.from(ptrs.values()); pinchPrev = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+    canvas.style.cursor = 'grabbing';
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (ptrs.has(e.pointerId)) {
+      var prev = ptrs.get(e.pointerId), dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 1) {
+        view.tTheta -= dx * 0.0065;
+        view.tPhi = clamp(view.tPhi - dy * 0.005, 0.3, 1.45);
+        if (down) down.moved += Math.abs(dx) + Math.abs(dy);
+      } else if (ptrs.size === 2) {
+        var p = Array.from(ptrs.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+        if (pinchPrev > 0 && d > 0) view.tZoom = clamp(view.tZoom * (pinchPrev / d), 0.5, 1.5);
+        pinchPrev = d;
+      }
+    } else if (e.pointerType === 'mouse' && !busy) {
+      var o = pick(e.clientX, e.clientY);
+      setHover(o && o.userData.slice ? o.userData.slice : null);
+      canvas.style.cursor = o ? 'pointer' : 'grab';
+    }
+  });
+  function endPtr(e, isUp) {
+    if (isUp && down && ptrs.size === 1 && down.moved < 8 && performance.now() - down.t < 600) handleClick(e.clientX, e.clientY);
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0) { down = null; canvas.style.cursor = 'grab'; }
+  }
+  canvas.addEventListener('pointerup', function (e) { endPtr(e, true); });
+  canvas.addEventListener('pointercancel', function (e) { endPtr(e, false); });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault(); auto = false;
+    view.tZoom = clamp(view.tZoom * Math.exp(e.deltaY * 0.0012), 0.5, 1.5);
+  }, { passive: false });
+
+  /* ---------- frame loop ---------- */
+  var last = performance.now();
+  var tgt = new THREE.Vector3(0, TARGET_Y, 0);
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    stepTweens(now);
+
+    if (auto && !reduce) view.tTheta += dt * 0.12;
+    var k = Math.min(1, dt * 10);
+    view.theta += (view.tTheta - view.theta) * k;
+    view.phi += (view.tPhi - view.phi) * k;
+    view.zoom += (view.tZoom - view.zoom) * k;
+    var baseR = Math.max(8.6, 3.9 / (0.364 * aspect));
+    var r = baseR * view.zoom;
+    camera.position.set(
+      tgt.x + r * Math.sin(view.phi) * Math.sin(view.theta),
+      tgt.y + r * Math.cos(view.phi),
+      tgt.z + r * Math.sin(view.phi) * Math.cos(view.theta)
+    );
+    camera.lookAt(tgt);
+
+    var t = now / 1000, amp = reduce ? 0.35 : 1, lightSum = 0;
+    for (var i = 0; i < candles.length; i++) {
+      var c = candles[i], s = c.flameScale;
+      if (s < 0.01) { c.flame.visible = false; c.glow.visible = false; continue; }
+      c.flame.visible = true; c.glow.visible = true;
+      var f = 1 + amp * (0.12 * Math.sin(t * 11 + c.phase) + 0.07 * Math.sin(t * 23 + c.phase * 1.7));
+      c.flame.scale.set(s * (1 + amp * 0.05 * Math.sin(t * 9 + c.phase)), s * f, s);
+      c.flame.position.x = amp * Math.sin(t * 5 + c.phase) * 0.006;
+      c.glow.material.opacity = 0.55 * s * (0.88 + amp * 0.12 * Math.sin(t * 13 + c.phase));
+      c.glow.scale.set(0.6 * s, 0.6 * s, 1);
+      lightSum += s;
+    }
+    glowLight.intensity = 0.1 + lightSum * 0.16 * (0.96 + amp * 0.04 * Math.sin(t * 13));
+
+    for (var j = puffs.length - 1; j >= 0; j--) {
+      var p = puffs[j]; p.age += dt;
+      if (p.age < 0) { p.sp.visible = false; continue; }
+      p.sp.visible = true;
+      p.sp.position.y += dt * 0.38; p.sp.position.x += p.drift * dt;
+      var sz = 0.12 + p.age * 0.3; p.sp.scale.set(sz, sz, 1);
+      p.sp.material.opacity = 0.38 * Math.max(0, 1 - p.age / p.life);
+      if (p.age >= p.life) { scene.remove(p.sp); p.sp.material.dispose(); puffs.splice(j, 1); }
+    }
+    for (var b = bursts.length - 1; b >= 0; b--) {
+      var bu = bursts[b]; bu.age += dt;
+      var pa = bu.pts.geometry.attributes.position, arr = pa.array, v = bu.vel;
+      for (var n = 0; n < bu.n; n++) {
+        var ix = n * 3;
+        if (arr[ix + 1] <= 0.04 && bu.age > 0.3) { v[ix] = v[ix + 1] = v[ix + 2] = 0; arr[ix + 1] = 0.04; continue; }
+        v[ix + 1] -= 7 * dt; v[ix] *= 0.992; v[ix + 2] *= 0.992;
+        arr[ix] += v[ix] * dt; arr[ix + 1] += v[ix + 1] * dt; arr[ix + 2] += v[ix + 2] * dt;
+      }
+      pa.needsUpdate = true;
+      bu.pts.material.opacity = bu.age > 3.6 ? Math.max(0, 1 - (bu.age - 3.6) / 1.4) : 1;
+      if (bu.age > 5) { scene.remove(bu.pts); bu.pts.geometry.dispose(); bu.pts.material.dispose(); bursts.splice(b, 1); }
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  buildCake();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
