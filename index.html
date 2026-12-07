@@ -575,34 +575,51 @@ Have the happiest birthday. Your always my cute little princess.
         // Initialize letter blocks in hidden/empty state
         resetLetterTyping();
 
-        function openLetter() {
-            const scene = document.getElementById('envelopeScene');
-            const btn = document.getElementById('openBtn');
-            const overlay = document.getElementById('letterOverlay');
+       function openLetter() {
+    const scene = document.getElementById('envelopeScene');
+    const btn = document.getElementById('openBtn');
+    const overlay = document.getElementById('letterOverlay');
+    const music = document.getElementById('bg-music');
 
-            scene.classList.add('opened');
-            btn.classList.add('hidden');
-            
-            // Trigger full-page fade-in letter after a brief flap animation delay
-            setTimeout(() => {
-                overlay.classList.add('visible');
-                startLetterTyping(45); // 25ms per character (lower = faster, higher = slower)
-            }, 400);
-        }
+    scene.classList.add('opened');
+    btn.classList.add('hidden');
 
-        function closeLetter() {
-            const overlay = document.getElementById('letterOverlay');
-            const scene = document.getElementById('envelopeScene');
-            const btn = document.getElementById('openBtn');
-            
-            overlay.classList.remove('visible');
-            
-            setTimeout(() => {
-                resetLetterTyping();
-                scene.classList.remove('opened');
-                btn.classList.remove('hidden');
-            }, 400);
-        }
+    if (music) {
+        music.src = 'letter.mp3'; // change to your letter song file
+        music.load();
+        music.play().catch(error => {
+            console.log("Audio playback error:", error);
+        });
+    }
+
+    setTimeout(() => {
+        overlay.classList.add('visible');
+        startLetterTyping(45);
+    }, 400);
+}
+
+function closeLetter() {
+    const overlay = document.getElementById('letterOverlay');
+    const scene = document.getElementById('envelopeScene');
+    const btn = document.getElementById('openBtn');
+    const music = document.getElementById('bg-music');
+
+    overlay.classList.remove('visible');
+
+    if (music) {
+        music.src = 'mu.webm'; // switches back to the original song
+        music.load();
+        music.play().catch(error => {
+            console.log("Audio playback error:", error);
+        });
+    }
+
+    setTimeout(() => {
+        resetLetterTyping();
+        scene.classList.remove('opened');
+        btn.classList.remove('hidden');
+    }, 400);
+}
 
         const reasons = [
             "You always know how to make me laugh, even on my worst days.",
