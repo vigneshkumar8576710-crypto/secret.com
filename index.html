@@ -543,53 +543,52 @@ Have the happiest birthday. Your always my cute little princess.
 
     <!-- JavaScript -->
     <script>
-        
+    
+function openLetter() {
+            const scene = document.getElementById('envelopeScene');
+            const btn = document.getElementById('openBtn');
+            const overlay = document.getElementById('letterOverlay');
+            const letterContainer = document.getElementById('fullPageLetter');
+            const music = document.getElementById('bg-music');
 
-    function openLetter() {
-    const scene = document.getElementById('envelopeScene');
-    const btn = document.getElementById('openBtn');
-    const overlay = document.getElementById('letterOverlay');
-    const music = document.getElementById('bg-music');
+            scene.classList.add('opened');
+            btn.classList.add('hidden');
+            if (letterContainer) letterContainer.scrollTop = 0;
 
-    scene.classList.add('opened');
-    btn.classList.add('hidden');
+            if (music) {
+                music.src = 'letter.mp3';
+                music.load();
+                music.play().catch(error => {
+                    console.log("Audio playback error:", error);
+                });
+            }
 
-    if (music) {
-        music.src = 'letter.mp3'; // change to your letter song file
-        music.load();
-        music.play().catch(error => {
-            console.log("Audio playback error:", error);
-        });
-    }
+            setTimeout(() => {
+                overlay.classList.add('visible');
+            }, 400);
+        }
 
-    setTimeout(() => {
-        overlay.classList.add('visible');
-        startLetterTyping(55);
-    }, 400);
-}
+        function closeLetter() {
+            const overlay = document.getElementById('letterOverlay');
+            const scene = document.getElementById('envelopeScene');
+            const btn = document.getElementById('openBtn');
+            const music = document.getElementById('bg-music');
 
-function closeLetter() {
-    const overlay = document.getElementById('letterOverlay');
-    const scene = document.getElementById('envelopeScene');
-    const btn = document.getElementById('openBtn');
-    const music = document.getElementById('bg-music');
+            overlay.classList.remove('visible');
 
-    overlay.classList.remove('visible');
+            if (music) {
+                music.src = 'mu.mp3';
+                music.load();
+                music.play().catch(error => {
+                    console.log("Audio playback error:", error);
+                });
+            }
 
-    if (music) {
-        music.src = 'mu.mp3'; // switches back to the original song
-        music.load();
-        music.play().catch(error => {
-            console.log("Audio playback error:", error);
-        });
-    }
-
-    setTimeout(() => {
-        resetLetterTyping();
-        scene.classList.remove('opened');
-        btn.classList.remove('hidden');
-    }, 400);
-}
+            setTimeout(() => {
+                scene.classList.remove('opened');
+                btn.classList.remove('hidden');
+            }, 600);
+        }
 
         const reasons = [
             "You are my most favorite person in the world.",
