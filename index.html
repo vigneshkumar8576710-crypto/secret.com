@@ -389,7 +389,7 @@
 </head>
 <body>
     <audio id="bg-music" loop>
-        <source src="mu.webm" type="audio/webm">
+        <source src="mu.mp3" type="audio/webm">
     </audio>
 
     <!-- INTRO / CONSENT PAGE -->
@@ -617,7 +617,7 @@ function closeLetter() {
     overlay.classList.remove('visible');
 
     if (music) {
-        music.src = 'mu.webm'; // switches back to the original song
+        music.src = 'mu.mp3'; // switches back to the original song
         music.load();
         music.play().catch(error => {
             console.log("Audio playback error:", error);
