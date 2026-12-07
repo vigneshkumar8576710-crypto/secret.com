@@ -326,20 +326,7 @@
             transform: scale(1);
         }
 
-        /* Blinking cursor for typing effect */
-        .typing-cursor::after {
-            content: '|';
-            color: var(--primary-color);
-            font-weight: 400;
-            margin-left: 2px;
-            animation: blinkCursor 0.7s infinite;
-        }
-
-        @keyframes blinkCursor {
-            0%, 49% { opacity: 1; }
-            50%, 100% { opacity: 0; }
-        }
-
+       
         /* Close Button inside Full-Screen Letter */
         .close-letter-btn {
             position: absolute;
@@ -556,77 +543,9 @@ Have the happiest birthday. Your always my cute little princess.
 
     <!-- JavaScript -->
     <script>
-        // ---- Typing Animation Setup for the Letter ----
-        const letterContainer = document.getElementById('fullPageLetter');
-        const letterBlocks = Array.from(letterContainer.querySelectorAll('h3, p'));
-        const originalLetterHTML = letterBlocks.map(el => el.innerHTML.trim());
-        let typingTimer = null;
+        
 
-        function resetLetterTyping() {
-            if (typingTimer) {
-                clearTimeout(typingTimer);
-                typingTimer = null;
-            }
-            letterBlocks.forEach(el => {
-                el.innerHTML = '';
-                el.classList.remove('typing-cursor');
-                el.style.display = 'none';
-            });
-            letterContainer.scrollTop = 0;
-        }
-
-        function startLetterTyping(speed = 4) {
-            resetLetterTyping();
-            let blockIndex = 0;
-
-            function typeNextBlock() {
-                if (blockIndex >= letterBlocks.length) return;
-
-                const el = letterBlocks[blockIndex];
-                const fullHTML = originalLetterHTML[blockIndex];
-                el.style.display = 'block';
-                el.classList.add('typing-cursor');
-
-                let charIndex = 0;
-
-                function typeChar() {
-                    if (charIndex < fullHTML.length) {
-                        // If an HTML tag like <em> or <br> starts here, insert the whole tag at once
-                        if (fullHTML[charIndex] === '<') {
-                            const closeTagPos = fullHTML.indexOf('>', charIndex);
-                            if (closeTagPos !== -1) {
-                                charIndex = closeTagPos + 1;
-                            } else {
-                                charIndex++;
-                            }
-                        } else {
-                            charIndex++;
-                        }
-
-                        el.innerHTML = fullHTML.slice(0, charIndex);
-
-                        // Auto-scroll gently as new lines appear
-                        letterContainer.scrollTop = letterContainer.scrollHeight;
-
-                        typingTimer = setTimeout(typeChar, speed);
-                    } else {
-                        el.classList.remove('typing-cursor');
-                        blockIndex++;
-                        // Brief natural pause between paragraphs
-                        typingTimer = setTimeout(typeNextBlock, 220);
-                    }
-                }
-
-                typeChar();
-            }
-
-            typeNextBlock();
-        }
-
-        // Initialize letter blocks in hidden/empty state
-        resetLetterTyping();
-
-       function openLetter() {
+    function openLetter() {
     const scene = document.getElementById('envelopeScene');
     const btn = document.getElementById('openBtn');
     const overlay = document.getElementById('letterOverlay');
