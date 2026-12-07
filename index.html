@@ -132,6 +132,37 @@
             color: var(--primary-color);
             margin-bottom: 50px;
         }
+        /* Cut the Cake Section */
+.cake-box {
+    background: var(--white);
+    padding: 40px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(255, 101, 132, 0.15);
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.cake-emoji {
+    font-size: 3rem;
+    margin-bottom: 15px;
+}
+
+.cake-btn {
+    display: inline-block;
+    margin-top: 20px;
+    background-color: var(--primary-color);
+    color: var(--white);
+    text-decoration: none;
+    padding: 12px 28px;
+    border-radius: 25px;
+    font-weight: 600;
+    transition: background 0.3s ease, transform 0.2s ease;
+}
+
+.cake-btn:hover {
+    background-color: #e55270;
+    transform: translateY(-2px);
+}
 
         /* --- PROPER AIRMAIL ENVELOPE STYLES --- */
 
@@ -428,7 +459,17 @@
                 <button class="open-btn" id="openBtn" onclick="openLetter()">Click to Open Letter ✨</button>
             </div>
         </section>
-
+        
+       <!-- Cut the Cake Section -->
+        <section id="cut-the-cake">
+            <h2>Cut the Cake</h2>
+            <div class="cake-box">
+                <div class="cake-emoji">🎂</div>
+                <p>Ready for the birthday moment?</p>
+                <a href="Cake.html" class="cake-btn">Cut the Cake 🍰</a>
+            </div>
+        </section>
+        
         <!-- Interactive Reason Section -->
         <section id="reasons">
             <h2>A Secret Message form My Heart</h2>
