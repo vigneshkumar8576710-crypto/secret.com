@@ -653,13 +653,22 @@ function closeLetter() {
         }
         document.getElementById('reason-display').style.transition = 'opacity 0.2s ease-in-out';
 
-     // ---- Intro / consent page logic ----
+        // ---- Intro / consent page logic ----
         document.getElementById('introContinueBtn').addEventListener('click', () => {
-            sessionStorage.setItem('playBirthdayMusic', 'true');
-            window.location.href = 'Cake.html';
-        });
+            const introOverlay = document.getElementById('introOverlay');
+            const siteContent = document.getElementById('siteContent');
+            const music = document.getElementById('bg-music');
 
-        
+            // Reveal the site
+            siteContent.classList.add('visible');
+            introOverlay.classList.add('hidden');
+
+            // Start the music now, inside a real user click, so browsers allow it
+            if (music) {
+                music.volume = 0.75; // reduces volume by 25%
+                music.play().catch(error => {
+                    console.log("Audio playback error:", error);
+                });
             }
         });
     </script>
