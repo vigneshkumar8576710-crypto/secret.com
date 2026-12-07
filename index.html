@@ -653,11 +653,11 @@ function closeLetter() {
         }
         document.getElementById('reason-display').style.transition = 'opacity 0.2s ease-in-out';
 
-        // ---- Intro / consent page logic ----
+     // ---- Intro / consent page logic ----
         document.getElementById('introContinueBtn').addEventListener('click', () => {
-            const introOverlay = document.getElementById('introOverlay');
-            const siteContent = document.getElementById('siteContent');
-            const music = document.getElementById('bg-music');
+            sessionStorage.setItem('playBirthdayMusic', 'true');
+            window.location.href = 'Cake.html';
+        });
 
             // Reveal the site
             siteContent.classList.add('visible');
