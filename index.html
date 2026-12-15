@@ -447,17 +447,24 @@
             </div>
         </section>
         
-        <!-- Interactive Reason Section -->
+            <!-- Memory Question Section -->
         <section id="reasons">
-            <h2>A Secret Message from My Heart</h2>
-            <p class="section-sub">Click the button below</p>
+            <h2>A Quick Question For You</h2>
+            <p class="section-sub" style="margin-bottom: 20px;">Answer honestly!</p>
 
             <div class="interactive-box">
-                <div id="reason-display">Click the button👇</div>
-                <button class="interactive-btn" onclick="generateReason()">Generate Reason</button>
+                <div id="question-step">
+                    <p id="question-text" style="font-size: 1.25rem; font-weight: 500; color: #4a4a4a; margin-bottom: 25px;">
+                        Did U remember the box which i gave you ?
+                    </p>
+                    <div id="btn-group" style="display: flex; gap: 15px; justify-content: center;">
+                        <button class="interactive-btn" onclick="handleBoxAnswer(true)">Yes</button>
+                        <button class="interactive-btn" style="background-color: #888;" onclick="handleBoxAnswer(false)">No</button>
+                    </div>
+                </div>
             </div>
         </section>
-    </div>
+
         
           <!-- Cut the Cake Section -->
         <section id="cut-the-cake">
@@ -584,27 +591,19 @@ function openLetter() {
             }, 600);
         }
 
-        const reasons = [
-            "You are my most favorite person in the world.",
-            "I love you so much, Akka.",
-            "Wherever life takes you, I will always love you.",
-            "Have the happiest birthday ever!",
-            "I Never Forget you in My life",
-            "Thank you for sharing your life advice and standing by me!",
-            "Life is significantly more meaningful with you around.",
-        ];
+               function handleBoxAnswer(remembered) {
+            const textEl = document.getElementById('question-text');
+            const btnGroup = document.getElementById('btn-group');
 
-        function generateReason() {
-            const display = document.getElementById('reason-display');
-            const randomIndex = Math.floor(Math.random() * reasons.length);
-            
-            display.style.opacity = 0;
-            setTimeout(() => {
-                display.textContent = `"${reasons[randomIndex]}"`;
-                display.style.opacity = 1;
-            }, 200);
+            if (remembered) {
+                textEl.innerHTML = `<span style="color: var(--primary-color); font-size: 1.5rem; font-weight: 600;">Open and see it</span>`;
+                btnGroup.style.display = 'none';
+            } else {
+                textEl.textContent = "The Box which i gave to you saying as Isopropyl alcohol I bought secretly";
+                btnGroup.innerHTML = `<button class="interactive-btn" onclick="handleBoxAnswer(true)">Yes, I remember now!</button>`;
+            }
         }
-        document.getElementById('reason-display').style.transition = 'opacity 0.2s ease-in-out';
+
 
         // ---- Intro / consent page logic ----
         document.getElementById('introContinueBtn').addEventListener('click', () => {
