@@ -447,23 +447,23 @@
             </div>
         </section>
         
-            <!-- Memory Question Section -->
+              <!-- Memory Question Section -->
         <section id="reasons">
             <h2>A Quick Question For You</h2>
-            <p class="section-sub" style="margin-bottom: 20px;">Answer honestly!</p>
+            <p class="section-sub" style="margin-bottom: 20px;">Click below when you're ready</p>
 
             <div class="interactive-box">
                 <div id="question-step">
-                    <p id="question-text" style="font-size: 1.25rem; font-weight: 500; color: #4a4a4a; margin-bottom: 25px;">
+                    <p id="question-text" style="font-size: 1.25rem; font-weight: 500; color: #4a4a4a; margin-bottom: 25px; display: none;">
                         Did U remember the box which i gave you ?
                     </p>
                     <div id="btn-group" style="display: flex; gap: 15px; justify-content: center;">
-                        <button class="interactive-btn" onclick="handleBoxAnswer(true)">Yes</button>
-                        <button class="interactive-btn" style="background-color: #888;" onclick="handleBoxAnswer(false)">No</button>
+                        <button class="interactive-btn" onclick="revealBoxQuestion()">Ask Question</button>
                     </div>
                 </div>
             </div>
         </section>
+
 
         
           <!-- Cut the Cake Section -->
@@ -591,7 +591,18 @@ function openLetter() {
             }, 600);
         }
 
-               function handleBoxAnswer(remembered) {
+              function revealBoxQuestion() {
+            const textEl = document.getElementById('question-text');
+            const btnGroup = document.getElementById('btn-group');
+
+            textEl.style.display = 'block';
+            btnGroup.innerHTML = `
+                <button class="interactive-btn" onclick="handleBoxAnswer(true)">Yes</button>
+                <button class="interactive-btn" style="background-color: #888;" onclick="handleBoxAnswer(false)">No</button>
+            `;
+        }
+
+        function handleBoxAnswer(remembered) {
             const textEl = document.getElementById('question-text');
             const btnGroup = document.getElementById('btn-group');
 
@@ -603,6 +614,7 @@ function openLetter() {
                 btnGroup.innerHTML = `<button class="interactive-btn" onclick="handleBoxAnswer(true)">Yes, I remember now!</button>`;
             }
         }
+
 
 
         // ---- Intro / consent page logic ----
