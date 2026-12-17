@@ -533,6 +533,10 @@
              </p>
 
             <p class="letter-signature">With all my love,<br>Your Brother 💕</p>
+            <div class="letter-next-step">
+                <p>I have a question for U</p>
+                <button type="button" class="letter-question-btn" onclick="goToQuestionSection()">Click</button>
+            </div>
         </div>
     </div>
 
@@ -601,6 +605,16 @@ function openLetter() {
                 <button class="interactive-btn" style="background-color: #888;" onclick="handleBoxAnswer(false)">No</button>
             `;
         }
+function goToQuestionSection() {
+    closeLetter();
+
+    setTimeout(() => {
+        const target = document.getElementById('reasons');
+        if (target) {
+            target.scrollIntoView({ behavior: 'smooth' });
+        }
+    }, 250);
+}
 
         function handleBoxAnswer(remembered) {
             const textEl = document.getElementById('question-text');
